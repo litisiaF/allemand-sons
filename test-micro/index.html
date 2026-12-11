@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Test micro">
+<title>Test micro</title>
+<link href="https://fonts.googleapis.com/css2?family=Fira+Sans:wght@400;500;600&family=Bodoni+Moda:ital,opsz,wght@0,6..96,400;1,6..96,400&display=swap" rel="stylesheet">
+<style>
+  :root { --ink:#1d1b18; --soft:#5c5c5c; --line:#e0e0e0; --red:#b0353a; --ok:#2f6b3a; --paper:#f7f3ea; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#fff; color:var(--ink); font:16px/1.45 'Fira Sans',system-ui,sans-serif; }
+  main { max-width:520px; margin:0 auto; padding:calc(18px + env(safe-area-inset-top)) 18px 60px; }
+  h1 { font:400 40px/1 'Bodoni Moda',serif; margin:6px 0 4px; }
+  .env { font-size:13px; color:var(--soft); margin:0 0 18px; }
+  .env b { color:var(--ink); font-weight:500; }
+  section { border-top:1px solid var(--ink); padding:14px 0 18px; }
+  .n { font:600 12px 'Fira Sans'; letter-spacing:.08em; text-transform:uppercase; color:var(--soft); }
+  .say { font:italic 400 22px/1.3 'Bodoni Moda',serif; margin:6px 0 12px; }
+  button { font:500 16px 'Fira Sans'; min-height:48px; padding:0 18px; border:1.5px solid var(--ink); background:#fff; color:var(--ink); border-radius:0; }
+  button.on { background:var(--ink); color:#fff; }
+  .heard { min-height:24px; margin-top:10px; padding:10px 12px; background:var(--paper); font-size:15px; }
+  .heard:empty { display:none; }
+  .meta { font-size:13px; color:var(--soft); margin-top:6px; }
+  .ok { color:var(--ok); } .ko { color:var(--red); }
+  .found i { font-style:normal; padding:0 2px; } .found i.y { color:var(--ok); } .found i.n { color:var(--red); text-decoration:line-through; }
+  audio { width:100%; margin-top:10px; }
+  textarea { width:100%; height:180px; font:12px/1.4 ui-monospace,Menlo,monospace; border:1px solid var(--line); padding:8px; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Test micro</h1>
+  <p class="env" id="env"></p>
+
+  <section data-k="1">
+    <div class="n">1 · court</div>
+    <div class="say" lang="de">Guten Morgen, ich heiße Léa.</div>
+    <button>Parler</button>
+    <div class="heard"></div><div class="meta"></div>
+  </section>
+
+  <section data-k="2">
+    <div class="n">2 · moyen</div>
+    <div class="say" lang="de">Moritz geht es gut. Er schläft auf meinem Bett.</div>
+    <button>Parler</button>
+    <div class="heard"></div><div class="meta"></div>
+  </section>
+
+  <section data-k="3">
+    <div class="n">3 · long, environ 20 secondes</div>
+    <div class="say" lang="de">Hallo Tom, hier ist Léa. Am Samstag um drei Uhr kann ich leider nicht, da bin ich im Schwimmbad. Geht es auch um vier Uhr? Dann trinken wir zusammen einen Kaffee. Bis bald!</div>
+    <button>Parler</button>
+    <div class="heard"></div><div class="meta"></div>
+  </section>
+
+  <section id="rec">
+    <div class="n">4 · enregistrer et réécouter</div>
+    <div class="say" lang="de">Ich wohne in Berlin.</div>
+    <button>Enregistrer</button>
+    <div class="meta"></div>
+  </section>
+
+  <section>
+    <div class="n">Le résultat</div>
+    <p class="meta">Fais le test deux fois : dans Safari, puis depuis l’écran d’accueil (Partager → Sur l’écran d’accueil). Puis copie et envoie-moi le résultat.</p>
+    <textarea id="out" readonly></textarea>
+    <div class="row" style="margin-top:8px"><button id="copy">Copier</button></div>
+  </section>
+</main>
+
+<script>
+const log = [];
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const standalone = window.navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+const ios = (navigator.userAgent.match(/OS (\d+)_(\d+)/) || []).slice(1).join('.') || '?';
+const env = {
+  mode: standalone ? 'écran d’accueil' : 'navigateur',
+  iOS: ios,
+  reconnaissance: SR ? 'présente' : 'absente',
+  enregistrement: window.MediaRecorder ? 'présent' : 'absent',
+};
+document.getElementById('env').innerHTML =
+  `<b>${env.mode}</b> · iOS ${env.iOS} · reconnaissance ${env.reconnaissance} · enregistrement ${env.enregistrement}`;
+
+const norm = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ß/g, 'ss').replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(Boolean);
+const results = {};
+function render() {
+  const lines = [`mode: ${env.mode} | iOS ${env.iOS} | reco ${env.reconnaissance} | rec ${env.enregistrement}`];
+  for (const k of ['1', '2', '3', '4']) if (results[k]) lines.push(`${k}: ${results[k]}`);
+  lines.push(...log.slice(-12));
+  document.getElementById('out').value = lines.join('\n');
+}
+render();
+
+document.querySelectorAll('section[data-k]').forEach((sec) => {
+  const k = sec.dataset.k;
+  const btn = sec.querySelector('button');
+  const heard = sec.querySelector('.heard');
+  const meta = sec.querySelector('.meta');
+  const target = norm(sec.querySelector('.say').textContent);
+  let rec = null, t0 = 0, last = 0, finalText = '', interim = '', stopReason = '';
+
+  function show() {
+    const words = norm(finalText + ' ' + interim);
+    const got = new Set(words);
+    const hit = target.filter((w) => got.has(w)).length;
+    heard.innerHTML = (finalText + ' <span style="color:#888">' + interim + '</span>').trim();
+    meta.innerHTML = `<span class="found">${target.map((w) => `<i class="${got.has(w) ? 'y' : 'n'}">${w}</i>`).join(' ')}</span>`
+      + `<br>${hit}/${target.length} mots reconnus`;
+    return { hit, total: target.length };
+  }
+
+  btn.onclick = () => {
+    if (rec) { stopReason = 'arrêté par toi'; rec.stop(); return; }
+    if (!SR) { meta.innerHTML = '<span class="ko">Pas de reconnaissance vocale ici.</span>'; results[k] = 'reco absente'; render(); return; }
+    rec = new SR();
+    rec.lang = 'de-DE'; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 1;
+    finalText = ''; interim = ''; stopReason = ''; t0 = performance.now(); last = 0;
+    btn.textContent = 'Arrêter'; btn.classList.add('on');
+    meta.textContent = 'J’écoute…';
+    rec.onresult = (e) => {
+      last = performance.now() - t0;
+      interim = '';
+      let fin = '';
+      for (let i = 0; i < e.results.length; i++) {
+        if (e.results[i].isFinal) fin += e.results[i][0].transcript + ' ';
+        else interim += e.results[i][0].transcript;
+      }
+      finalText = fin.trim();
+      show();
+    };
+    rec.onerror = (e) => { stopReason = 'erreur ' + e.error; log.push(`${k} erreur: ${e.error}`); };
+    rec.onend = () => {
+      const dur = ((performance.now() - t0) / 1000).toFixed(1);
+      if (!stopReason) stopReason = 'coupé tout seul';
+      const s = show();
+      meta.innerHTML += `<br>${stopReason} après ${dur} s`;
+      results[k] = `${s.hit}/${s.total} mots | ${stopReason} après ${dur} s | entendu: « ${(finalText + ' ' + interim).trim()} »`;
+      btn.textContent = 'Recommencer'; btn.classList.remove('on');
+      rec = null; render();
+    };
+    try { rec.start(); } catch (err) { log.push(`${k} start: ${err.message}`); rec = null; render(); }
+  };
+});
+
+// 4 : enregistrer 5 s et reecouter
+(() => {
+  const sec = document.getElementById('rec');
+  const btn = sec.querySelector('button');
+  const meta = sec.querySelector('.meta');
+  btn.onclick = async () => {
+    if (!window.MediaRecorder) { meta.textContent = 'Enregistrement impossible ici.'; results['4'] = 'MediaRecorder absent'; render(); return; }
+    let stream;
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+    catch (err) { meta.textContent = 'Micro refusé : ' + err.name; results['4'] = 'micro refusé ' + err.name; render(); return; }
+    const mr = new MediaRecorder(stream);
+    const chunks = [];
+    mr.ondataavailable = (e) => chunks.push(e.data);
+    mr.onstop = () => {
+      stream.getTracks().forEach((t) => t.stop());
+      const blob = new Blob(chunks, { type: mr.mimeType });
+      sec.querySelector('audio')?.remove();
+      const a = document.createElement('audio');
+      a.controls = true; a.src = URL.createObjectURL(blob);
+      sec.appendChild(a);
+      meta.textContent = 'Réécoute :';
+      btn.textContent = 'Recommencer'; btn.classList.remove('on');
+      results['4'] = `enregistré ${(blob.size / 1024).toFixed(0)} ko, ${mr.mimeType || 'format ?'}`;
+      render();
+    };
+    mr.start();
+    btn.textContent = '5 s…'; btn.classList.add('on');
+    meta.textContent = 'Parle maintenant.';
+    setTimeout(() => mr.state === 'recording' && mr.stop(), 5000);
+  };
+})();
+
+document.getElementById('copy').onclick = async () => {
+  const t = document.getElementById('out');
+  try { await navigator.clipboard.writeText(t.value); document.getElementById('copy').textContent = 'Copié'; }
+  catch { t.select(); document.execCommand('copy'); document.getElementById('copy').textContent = 'Copié'; }
+};
+</script>
+</body>
+</html>
