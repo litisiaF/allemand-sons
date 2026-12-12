@@ -7,6 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Test micro">
 <title>Test micro</title>
+<link rel="manifest" href="manifest.json">
 <link href="https://fonts.googleapis.com/css2?family=Fira+Sans:wght@400;500;600&family=Bodoni+Moda:ital,opsz,wght@0,6..96,400;1,6..96,400&display=swap" rel="stylesheet">
 <style>
   :root { --ink:#1d1b18; --soft:#5c5c5c; --line:#e0e0e0; --red:#b0353a; --ok:#2f6b3a; --paper:#f7f3ea; }
@@ -89,7 +90,7 @@ document.getElementById('env').innerHTML =
 const norm = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ß/g, 'ss').replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(Boolean);
 const results = {};
 function render() {
-  const lines = [`mode: ${env.mode} | iOS ${env.iOS} | reco ${env.reconnaissance} | rec ${env.enregistrement}`];
+  const lines = [`essai ${new Date().toLocaleTimeString('fr-FR')} | mode: ${env.mode} | iOS ${env.iOS} | reco ${env.reconnaissance} | rec ${env.enregistrement}`];
   for (const k of ['1', '2', '3', '4']) if (results[k]) lines.push(`${k}: ${results[k]}`);
   lines.push(...log.slice(-12));
   document.getElementById('out').value = lines.join('\n');
